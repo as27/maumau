@@ -1,4 +1,4 @@
-package main
+package game
 
 // Game defines the logic of the maumau game
 type Game struct {
@@ -12,7 +12,7 @@ type Game struct {
 	NrCards      int        `json:"nr_cards,omitempty"`
 }
 
-func newGame() *Game {
+func NewGame() *Game {
 	return &Game{
 		Stack:        &CardStack{},
 		Heap:         &CardStack{},

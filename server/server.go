@@ -1,29 +1,33 @@
-package main
+package server
 
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"github.com/as27/maumau/game"
 	"log"
 	"net/http"
 	"time"
 )
 
-type server struct {
-	game    *Game
+type Server struct {
+	game    *game.Game
 	port    string
+	calc    int
 	router  *http.ServeMux
 	clients []*client
 	msg     chan []byte
-	server  *http.Server
+	Server  *http.Server
 }
 
-func newServer() *server {
-	return &server{
-		game:   newGame(),
-		port:   *flagPort,
+func NewServer(port string, calc int) *Server {
+	return &Server{
+		game:   game.NewGame(),
+		port:   port,
+		calc:   calc,
 		router: http.NewServeMux(),
-		server: &http.Server{
-			Addr:           *flagPort,
+		Server: &http.Server{
+			Addr:           port,
 			ReadTimeout:    10 * time.Second,
 			WriteTimeout:   10 * time.Second,
 			MaxHeaderBytes: 1 << 20,
@@ -31,13 +35,13 @@ func newServer() *server {
 	}
 }
 
-func (s *server) run() error {
+func (s *Server) Run() error {
 	s.routes()
-	s.server.Handler = s.router
-	return s.server.ListenAndServe()
+	s.Server.Handler = s.router
+	return s.Server.ListenAndServe()
 }
 
-func (s *server) sendState() {
+func (s *Server) sendState() {
 
 	for _, c := range s.clients {
 		buf := &bytes.Buffer{}
@@ -55,12 +59,12 @@ func (s *server) sendState() {
 }
 
 type PlayerState struct {
-	Player   Player   `json:"player"`
-	Oponents []Player `json:"oponent"`
-	HeapHead Card     `json:"heap_head"`
+	Player   game.Player   `json:"player"`
+	Oponents []game.Player `json:"oponent"`
+	HeapHead game.Card     `json:"heap_head"`
 }
 
-func (s *server) playerState(id string) (PlayerState, bool) {
+func (s *Server) playerState(id string) (PlayerState, bool) {
 	ps := PlayerState{}
 	found := false
 	s.game.State()
@@ -71,11 +75,11 @@ func (s *server) playerState(id string) (PlayerState, bool) {
 			found = true
 		default:
 			// Hide oponent cards and id
-			oponent := Player{
+			oponent := game.Player{
 				ID:   "",
 				Name: p.Name,
-				Cards: &CardStack{
-					Cards: make([]Card, len(p.Cards.Cards)),
+				Cards: &game.CardStack{
+					Cards: make([]game.Card, len(p.Cards.Cards)),
 				},
 			}
 			for i := range p.Cards.Cards {
@@ -91,8 +95,8 @@ func (s *server) playerState(id string) (PlayerState, bool) {
 	return ps, found
 }
 
-func (s *server) runGame() {
+func (s *Server) runGame() {
 	for {
-
+		fmt.Print("implement me!")
 	}
 }

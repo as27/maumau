@@ -1,7 +1,8 @@
-package main
+package server
 
 import (
 	"encoding/json"
+	"github.com/as27/maumau/game"
 	"io"
 	"log"
 	"net/http"
@@ -22,7 +23,7 @@ const (
 	StatusPlayerNotFound = "250"
 )
 
-func (s *server) routes() {
+func (s *Server) routes() {
 	s.router.HandleFunc("/gamestate", s.handleGameState())
 	s.router.HandleFunc("/data", s.handleData())
 	s.router.HandleFunc("/start", s.handleStart())
@@ -36,7 +37,7 @@ func (s *server) routes() {
 	s.router.HandleFunc("/", s.handleLogin())
 }
 
-func (s *server) handleWS() http.HandlerFunc {
+func (s *Server) handleWS() http.HandlerFunc {
 	var upgrader = websocket.Upgrader{
 		ReadBufferSize:  1024,
 		WriteBufferSize: 1024,
@@ -55,8 +56,8 @@ func (s *server) handleWS() http.HandlerFunc {
 		player, ok := s.game.Player(id)
 		// Don't add a third player
 		if len(s.game.Players) <= 2 && !ok {
-			player = newPlayer(id)
-			s.game.Event(addPlayer(player))
+			player = game.NewPlayer(id)
+			s.game.Event(game.AddPlayer(player))
 			id = player.ID
 			log.Println("New Player:", player)
 		}
@@ -74,33 +75,33 @@ func (s *server) handleWS() http.HandlerFunc {
 		s.game.State()
 		if len(s.game.Players) == 2 {
 			// Start game
-			cardGame := CardGame()
-			cardGame.shuffle()
-			s.game.Event(addCardGameToStack(cardGame))
-			s.game.Event(serveGame())
+			cardGame := game.CardGame(s.calc)
+			cardGame.Shuffle()
+			s.game.Event(game.AddCardGameToStack(cardGame))
+			s.game.Event(game.ServeGame())
 			s.sendState()
 		}
 	}
 }
 
-func (s *server) handleNewGame() http.HandlerFunc {
+func (s *Server) handleNewGame() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		s.game.Events = []Event{}
+		s.game.Events = []game.Event{}
 		players := s.game.Players
-		s.game.Players = []*Player{}
+		s.game.Players = []*game.Player{}
 		for _, player := range players {
-			player.Cards = &CardStack{}
-			s.game.Event(addPlayer(player))
+			player.Cards = &game.CardStack{}
+			s.game.Event(game.AddPlayer(player))
 		}
-		cardGame := CardGame()
-		cardGame.shuffle()
-		s.game.Event(addCardGameToStack(cardGame))
-		s.game.Event(serveGame())
+		cardGame := game.CardGame(s.calc)
+		cardGame.Shuffle()
+		s.game.Event(game.AddCardGameToStack(cardGame))
+		s.game.Event(game.ServeGame())
 		s.sendState()
 	}
 }
 
-func (s *server) handleUndo() http.HandlerFunc {
+func (s *Server) handleUndo() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if len(s.game.Events) > 0 {
 			if len(s.game.RedoEvents) == 0 {
@@ -112,7 +113,7 @@ func (s *server) handleUndo() http.HandlerFunc {
 	}
 }
 
-func (s *server) handleRedo() http.HandlerFunc {
+func (s *Server) handleRedo() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if len(s.game.Events) < len(s.game.RedoEvents) {
 			s.game.Events = append(s.game.Events, s.game.RedoEvents[len(s.game.Events)])
@@ -121,19 +122,19 @@ func (s *server) handleRedo() http.HandlerFunc {
 	}
 }
 
-func (s *server) handleGame() http.HandlerFunc {
+func (s *Server) handleGame() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "html/gametable.html")
 	}
 }
 
-func (s *server) handleLogin() http.HandlerFunc {
+func (s *Server) handleLogin() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFile(w, r, "html/login.html")
 	}
 }
 
-func (s *server) handleGameState() http.HandlerFunc {
+func (s *Server) handleGameState() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
@@ -145,16 +146,16 @@ func (s *server) handleGameState() http.HandlerFunc {
 	}
 }
 
-func (s *server) handleStart() http.HandlerFunc {
+func (s *Server) handleStart() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		cardGame := CardGame()
-		cardGame.shuffle()
-		s.game.Event(addCardGameToStack(cardGame))
-		s.game.Event(serveGame())
+		cardGame := game.CardGame(s.calc)
+		cardGame.Shuffle()
+		s.game.Event(game.AddCardGameToStack(cardGame))
+		s.game.Event(game.ServeGame())
 	}
 }
 
-func (s *server) handGetID(w http.ResponseWriter, r *http.Request) (id string, ok bool) {
+func (s *Server) handGetID(w http.ResponseWriter, r *http.Request) (id string, ok bool) {
 	u := r.URL
 	q := u.Query()
 	ids, ok := q["id"]
@@ -166,7 +167,7 @@ func (s *server) handGetID(w http.ResponseWriter, r *http.Request) (id string, o
 	return ids[0], true
 }
 
-func (s *server) handleData() http.HandlerFunc {
+func (s *Server) handleData() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := s.handGetID(w, r)
 		if !ok {
@@ -192,21 +193,21 @@ func (s *server) handleData() http.HandlerFunc {
 
 // handlePlayCard is called via a normal get request. It expects
 // the id inside the url (bla.com/playcard?id=ab123)
-func (s *server) handlePlayCard() http.HandlerFunc {
+func (s *Server) handlePlayCard() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := s.handGetID(w, r)
 		if !ok {
 			return
 		}
 		for _, p := range s.game.Players {
-			i, ok := p.Cards.find(id)
+			i, ok := p.Cards.Find(id)
 			if !ok {
 				continue
 			}
 			if !s.game.HeapHead.Check(p.Cards.Cards[i]) {
 				return
 			}
-			s.game.Event(playCardToHeap(p, i))
+			s.game.Event(game.PlayCardToHeap(p, i))
 			w.WriteHeader(http.StatusOK)
 			io.WriteString(w, StatusCardPlayed)
 			s.sendState()
@@ -217,7 +218,7 @@ func (s *server) handlePlayCard() http.HandlerFunc {
 	}
 }
 
-func (s *server) handleTakeCard() http.HandlerFunc {
+func (s *Server) handleTakeCard() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := s.handGetID(w, r)
 		if !ok {
@@ -229,22 +230,22 @@ func (s *server) handleTakeCard() http.HandlerFunc {
 			io.WriteString(w, StatusPlayerNotFound)
 			return
 		}
-		if s.game.Stack.len() == 0 {
-			oldCards := &CardStack{}
+		if s.game.Stack.Len() == 0 {
+			oldCards := &game.CardStack{}
 			// move all cards from the heap to oldCards
-			for s.game.Heap.len() > 1 {
-				oldCards.push(s.game.Heap.pop())
+			for s.game.Heap.Len() > 1 {
+				oldCards.Push(s.game.Heap.Pop())
 			}
-			oldCards.shuffle()
-			s.game.Event(removeCardsFromHeap())
-			s.game.Event(addCardGameToStack(oldCards))
+			oldCards.Shuffle()
+			s.game.Event(game.RemoveCardsFromHeap())
+			s.game.Event(game.AddCardGameToStack(oldCards))
 		}
-		s.game.Event(takeCardFromStack(p))
+		s.game.Event(game.TakeCardFromStack(p))
 		s.sendState()
 	}
 }
 
-func (s *server) getClient(id string) (*client, bool) {
+func (s *Server) getClient(id string) (*client, bool) {
 	for _, c := range s.clients {
 		if id == c.playerID {
 			return c, true

@@ -1,4 +1,4 @@
-package main
+package game
 
 // Player defines the properties of a Player
 type Player struct {
@@ -7,7 +7,7 @@ type Player struct {
 	Cards *CardStack `json:"cards"`
 }
 
-func newPlayer(name string) *Player {
+func NewPlayer(name string) *Player {
 	return &Player{
 		//ID:    uuid.New().String(),
 		ID:    name,

@@ -1,4 +1,4 @@
-package main
+package game
 
 import (
 	"fmt"
@@ -7,16 +7,15 @@ import (
 )
 
 func TestGameEvents(t *testing.T) {
-
-	g := newGame()
-	cardGame := CardGame()
-	g.Event(addCardGameToStack(cardGame))
-	g.Event(addPlayer(newPlayer("Max")))
-	g.Event(addPlayer(newPlayer("Maja")))
-	g.Event(serveGame())
+	g := NewGame()
+	cardGame := CardGame(0)
+	g.Event(AddCardGameToStack(cardGame))
+	g.Event(AddPlayer(NewPlayer("Max")))
+	g.Event(AddPlayer(NewPlayer("Maja")))
+	g.Event(ServeGame())
 	g.State() // State can be called more then once
 	g.State()
-	if g.Stack.len() == 0 {
+	if g.Stack.Len() == 0 {
 		t.Error("stack is empty some cards should be added to the game")
 	}
 	if g.Players[0].Name != "Max" {
@@ -26,14 +25,14 @@ func TestGameEvents(t *testing.T) {
 		fmt.Println(g.Players[0].ID)
 		t.Error("Player 0 has no ID")
 	}
-	if g.Players[0].Cards.len() != g.NrCards {
-		t.Errorf("Player 0 had %d cards! Expect: %d", g.Players[0].Cards.len(), g.NrCards)
+	if g.Players[0].Cards.Len() != g.NrCards {
+		t.Errorf("Player 0 had %d cards! Expect: %d", g.Players[0].Cards.Len(), g.NrCards)
 		t.Errorf("%#v", g.Players[0].Cards)
 	}
 
 	// Player 0 has to take the top card of the stack
 	topCard := g.Stack.peek()
-	g.Event(takeCardFromStack(g.Players[0]))
+	g.Event(TakeCardFromStack(g.Players[0]))
 	g.State()
 	pTopCard := g.Players[0].Cards.peek()
 	if !reflect.DeepEqual(topCard, pTopCard) {
@@ -41,14 +40,14 @@ func TestGameEvents(t *testing.T) {
 	}
 	// Player 0 plays one card to the heap
 	pFirstCard := g.Players[0].Cards.Cards[0]
-	g.Event(playCardToHeap(g.Players[0], 0))
+	g.Event(PlayCardToHeap(g.Players[0], 0))
 	g.State()
-	hTopCard := g.Heap.pop()
-	g.Heap.push(hTopCard)
+	hTopCard := g.Heap.Pop()
+	g.Heap.Push(hTopCard)
 	if pFirstCard.ID == "" {
 		t.Error("pFirstCard has no ID")
 	}
 	if pFirstCard.ID != hTopCard.ID {
-		t.Error("pushCardToHeap does not push the right card to the heap")
+		t.Error("pushCardToHeap does not Push the right card to the heap")
 	}
 }

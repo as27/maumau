@@ -1,14 +1,16 @@
-package main
+package game
 
-import "github.com/google/uuid"
+import (
+	"github.com/google/uuid"
+)
 
-func addCardGameToStack(cs *CardStack) Event {
+func AddCardGameToStack(cs *CardStack) Event {
 	return func(g *Game) {
 		g.Stack.Cards = append(cs.Cards, g.Stack.Cards...)
 	}
 }
 
-func addPlayer(p *Player) Event {
+func AddPlayer(p *Player) Event {
 	return func(g *Game) {
 		p.Cards = &CardStack{}
 		if p.ID == "" {
@@ -28,7 +30,7 @@ func nextPlayer() Event {
 }
 
 // serveGame serves the cards from the stack to the players
-func serveGame() Event {
+func ServeGame() Event {
 	return func(g *Game) {
 		// a new emtpy hand for every player
 		for _, p := range g.Players {
@@ -36,26 +38,26 @@ func serveGame() Event {
 		}
 		for i := 1; i <= g.NrCards; i++ {
 			for j := range g.Players {
-				g.Players[j].Cards.push(g.Stack.pop())
+				g.Players[j].Cards.Push(g.Stack.Pop())
 			}
 		}
-		g.Heap.push(g.Stack.pop())
+		g.Heap.Push(g.Stack.Pop())
 	}
 }
 
-func takeCardFromStack(p *Player) Event {
+func TakeCardFromStack(p *Player) Event {
 	return func(g *Game) {
-		p.Cards.push(g.Stack.pop())
+		p.Cards.Push(g.Stack.Pop())
 	}
 }
 
-func playCardToHeap(p *Player, i int) Event {
+func PlayCardToHeap(p *Player, i int) Event {
 	return func(g *Game) {
-		g.Heap.push(p.Cards.take(i))
+		g.Heap.Push(p.Cards.take(i))
 	}
 }
 
-func removeCardsFromHeap() Event {
+func RemoveCardsFromHeap() Event {
 	return func(g *Game) {
 		g.Heap.Cards = []Card{g.Heap.peek()}
 	}

@@ -1,4 +1,4 @@
-package main
+package game
 
 import (
 	"fmt"
@@ -27,7 +27,7 @@ func createCalc(i int, max int) string {
 // CardGame defines all availiable cards inside the game.
 // This function is called to generate a stack for the game.
 // Exept for the wish cards, every card needs a value and a color.
-func CardGame() *CardStack {
+func CardGame(calc int) *CardStack {
 	var cs CardStack
 	colors := []string{"c1", "c2", "c3", "c4"}
 	numbers := []int{1, 1, 2, 2, 3, 3, 4, 4, 5, 5}
@@ -35,8 +35,8 @@ func CardGame() *CardStack {
 	for _, c := range colors {
 		for _, n := range numbers {
 			var label string
-			if *flagCalc != 0 {
-				label = createCalc(n, *flagCalc)
+			if calc != 0 {
+				label = createCalc(n, calc)
 			} else {
 				label = fmt.Sprint(n)
 			}
@@ -49,7 +49,7 @@ func CardGame() *CardStack {
 				TakeN:       0,
 				WishColor:   false,
 			}
-			cs.push(newCard)
+			cs.Push(newCard)
 		}
 		// every color has a skip next player
 		newCard := Card{
@@ -59,7 +59,7 @@ func CardGame() *CardStack {
 			Label:       "->",
 			SkipPlayers: 1,
 		}
-		cs.push(newCard)
+		cs.Push(newCard)
 		// every color has a 2+ card
 		newCard = Card{
 			ID:    uuid.New().String(),
@@ -68,14 +68,14 @@ func CardGame() *CardStack {
 			Label: "+2",
 			TakeN: 2,
 		}
-		cs.push(newCard)
+		cs.Push(newCard)
 		// wish cards don't need a color or value
 		newCard = Card{
 			ID:        uuid.New().String(),
 			Color:     "wish",
 			WishColor: true,
 		}
-		cs.push(newCard)
+		cs.Push(newCard)
 	}
 	return &cs
 }
@@ -112,11 +112,11 @@ type CardStack struct {
 	Cards []Card `json:"cards"`
 }
 
-func (cs *CardStack) push(c Card) {
+func (cs *CardStack) Push(c Card) {
 	cs.Cards = append(cs.Cards, c)
 }
 
-func (cs *CardStack) pop() Card {
+func (cs *CardStack) Pop() Card {
 	var c Card
 	if len(cs.Cards) == 0 {
 		return c
@@ -138,11 +138,11 @@ func (cs *CardStack) peek() Card {
 	return cs.Cards[len(cs.Cards)-1]
 }
 
-// find returns the index of the card with a given
+// Find returns the index of the card with a given
 // id. When that card is not inside the stack -1
 // is returned. To check the success use the second
 // ok parameter
-func (cs *CardStack) find(id string) (int, bool) {
+func (cs *CardStack) Find(id string) (int, bool) {
 	for i, c := range cs.Cards {
 		if c.ID == id {
 			return i, true
@@ -159,11 +159,11 @@ func (cs *CardStack) take(i int) Card {
 	return c
 }
 
-func (cs *CardStack) len() int {
+func (cs *CardStack) Len() int {
 	return len(cs.Cards)
 }
 
-func (cs *CardStack) shuffle() {
+func (cs *CardStack) Shuffle() {
 	r := rand.New(rand.NewSource(time.Now().UnixNano()))
 	r.Shuffle(len(cs.Cards), func(i, j int) {
 		cs.Cards[i], cs.Cards[j] = cs.Cards[j], cs.Cards[i]

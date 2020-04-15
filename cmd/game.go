@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"github.com/as27/maumau/server"
 	"log"
 )
 
@@ -12,9 +13,9 @@ var (
 
 func main() {
 	flag.Parse()
-	s := newServer()
+	s := server.NewServer(*flagPort, *flagCalc)
 	log.Println("Starting server at ", *flagPort)
-	err := s.run()
+	err := s.Run()
 	if err != nil {
 		log.Fatal("error main.s.run():", err)
 	}
